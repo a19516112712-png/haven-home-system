@@ -1,0 +1,39 @@
+name: Auto-Publish Pinterest Pin (Official API v5)
+
+on:
+  schedule:
+    # Twice daily staggered 8 hours apart (9:00 AM EST & 5:00 PM EST)
+    # Note: Keep disabled until Pinterest Developer App receives Standard Access!
+    - cron: '0 14 * * *'
+    - cron: '0 22 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-one-pin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Publish next ready Pin via Pinterest API v5
+        env:
+          PINTEREST_APP_ID: ${{ secrets.PINTEREST_APP_ID }}
+          PINTEREST_APP_SECRET: ${{ secrets.PINTEREST_APP_SECRET }}
+          PINTEREST_REFRESH_TOKEN: ${{ secrets.PINTEREST_REFRESH_TOKEN }}
+        run: python3 pinterest_automation/publish_pin.py
+
+      - name: Commit updated queue status
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pinterest_automation/queue.json
+          git diff --staged --quiet || git commit -m "chore: mark published Pinterest pin in queue.json"
+          git push
